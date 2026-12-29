@@ -55,6 +55,14 @@ export default {
 	ssl_commerz_store_id:process.env.SSL_COMMERZ_STORE_ID!,
 	ssl_commerz_store_pass:process.env.SSL_COMMERZ_STORE_PASSWORD!,
 
+	openrouter_api_key:process.env.openrouter_api_key!,
+
+	openrouter_chat_model: process.env.opernrouter_chat_model!,
+
+	openrouter_fallback_chat_models: process.env.openrouter_fallback_chat_models!,
+
+	openrouter_embedding_model: process.env.openrouter_embedding_model!,
+
 	outage_priority_payment_fee:process.env.PRIORITY_RESTORATION_FEE,
 
 	payment_result_redirect_base_url:process.env.PAYMENT_RESULT_REDIRECT_BASE_URL
