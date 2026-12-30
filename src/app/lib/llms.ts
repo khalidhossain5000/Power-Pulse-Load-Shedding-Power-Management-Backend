@@ -48,6 +48,12 @@ export const chatModel = RunnableLambda.from(
 ).withRetry({stopAfterAttempt:5})
 
 
+type TOpenRouterEmbeddingsResponse={
+    data:{
+        embedding:number[],
+        index:number
+    }[]
+}
 
 
 class OpenRouterEmbeddings extends Embeddings {
@@ -60,4 +66,44 @@ class OpenRouterEmbeddings extends Embeddings {
         this.model = model;
         this.apikey = apiKey
     }
+
+    private async embed(input:string[]){
+        const response = await fetch(`${OPENROUTER_BASE_URL}/embeddings`,{
+            method:"POST",
+            headers:{
+                Authorization:`Bearer ${this.apikey}`,
+                "Content-Type":"Application/json"
+            },
+            body:JSON.stringify({
+                model:this.model,
+                input,
+                encoding_format:"float"
+            })
+            
+        })
+        if(!response.ok){
+            throw new Error(`open router embedding failed: ${response.status}, ${await response.text()}`)
+        }
+        const result=(await response.json()) as  TOpenRouterEmbeddingsResponse
+
+        return result.data.sort((a,b)=>a.index-b.index).map((item)=>item.embedding)
+    }
+
+    async embedDocuments(texts:string[]):Promise<number[][]> {
+        return this.caller.call(()=>this.embed(texts))
+    }
+
+    async embedQuery(text:string):Promise <number[]> {
+        const [vector] =  await this.caller.call(()=>this.embed([text]))
+
+        return vector
+    }
+
+
 }
+
+
+
+export const embeddings=new OpenRouterEmbeddings(
+    config.openrouter_embedding_model,config.openrouter_api_key
+)
