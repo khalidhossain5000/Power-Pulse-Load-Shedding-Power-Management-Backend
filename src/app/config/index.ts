@@ -55,7 +55,9 @@ export default {
 	ssl_commerz_store_id:process.env.SSL_COMMERZ_STORE_ID!,
 	ssl_commerz_store_pass:process.env.SSL_COMMERZ_STORE_PASSWORD!,
 
-	openrouter_api_key:process.env.openrouter_api_key!,
+
+
+	openrouter_api_key:process.env.OPEN_ROUTER_API_KEY!,
 
 	openrouter_chat_model: process.env.opernrouter_chat_model!,
 

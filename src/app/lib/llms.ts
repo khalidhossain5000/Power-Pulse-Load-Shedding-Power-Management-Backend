@@ -45,7 +45,7 @@ export const chatModel = RunnableLambda.from(
             throw error instanceof TypeError ? new Error(`Open oruter returnred no completion :${error.message}`) : error
         }
     }
-).withRetry({stopAfterAttempt:5})
+).withRetry({stopAfterAttempt:2})
 
 
 type TOpenRouterEmbeddingsResponse={
@@ -81,6 +81,9 @@ class OpenRouterEmbeddings extends Embeddings {
             })
             
         })
+      
+
+       if (!response.ok) console.log("REASON:", await response.clone().text())
         if(!response.ok){
             throw new Error(`open router embedding failed: ${response.status}, ${await response.text()}`)
         }
