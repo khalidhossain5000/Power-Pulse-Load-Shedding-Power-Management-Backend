@@ -3,7 +3,7 @@
 ## Overview
 
 - Base path: `/api/v1`
-- Total distinct method/path endpoints: **62**
+- Total distinct method/path endpoints: **63**
 - Authentication: protected endpoints accept an access token from the `accessToken` cookie or an `Authorization` header.
 - Access labels: `Public`, `Customer only`, `Technician only`, `Admin only`, or the listed role combination.
 
@@ -138,6 +138,20 @@ All analytics endpoints return a standard success response with the report in th
 - `outageStatus` - Outage counts grouped by status.
 - `userStatus` - User counts grouped by status.
 
+## 63. AI Chat API
+
+63. `POST /api/v1/chat` - Send a PowerPulse question to the AI chat assistant. **Public**
+
+Request body:
+
+```json
+{
+  "message": "How do I report an unexpected outage?"
+}
+```
+
+The request message is required, must be 1-2000 characters after trimming, and is processed using live PowerPulse area, load-shedding, planned-outage, and FAQ data. The response uses the standard success shape and includes the generated chat answer in `data`.
+
 ## Count Summary
 
 | Module | Endpoint count |
@@ -154,7 +168,8 @@ All analytics endpoints return a standard success response with the report in th
 | Planned Outage | 4 |
 | Admin | 4 |
 | Analytics | 3 |
-| **Total** | **62** |
+| AI Chat | 1 |
+| **Total** | **63** |
 
 ## Notes
 

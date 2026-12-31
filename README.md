@@ -75,6 +75,15 @@ The application exposes a REST API under `/api/v1`.
 - Admin platform-wide analytics
 - Outage status and user status breakdowns
 
+### AI chat assistant
+
+- Conversational assistant for PowerPulse outage and load-shedding information
+- FAQ search for platform questions and account guidance
+- Area-based load-shedding, planned-outage, and ongoing-outage lookups
+- Tool-assisted responses that use live platform data instead of guessed schedules
+- Short, clear replies in the user's language
+- Public chat endpoint at `POST /api/v1/chat`
+
 ## Technology Stack
 
 - **Runtime:** Node.js
@@ -88,6 +97,7 @@ The application exposes a REST API under `/api/v1`.
 - **Email:** Nodemailer and EJS templates
 - **File storage:** Cloudinary
 - **Payments:** SSLCommerz
+- **AI chat:** LangChain and OpenRouter
 - **Formatting and linting:** Biome 
 - **Build tool:** tsup
 
@@ -186,11 +196,17 @@ CLOUDINARY_API_SECRET=your-cloudinary-api-secret
 SSL_COMMERZ_STORE_ID=your-store-id
 SSL_COMMERZ_STORE_PASSWORD=your-store-password
 
+OPEN_ROUTER_API_KEY=your-openrouter-api-key
+opernrouter_chat_model=your-chat-model
+openrouter_fallback_chat_models=your-fallback-model-1,your-fallback-model-2
+openrouter_embedding_model=your-embedding-model
+
 PRIORITY_RESTORATION_FEE=100
 PAYMENT_RESULT_REDIRECT_BASE_URL=http://localhost:3000/payment
 ```
 
 `CORS_URL` is used as the CORS origin; set it to the client application's origin. `APP_URL` is the public backend URL used to construct payment gateway callback URLs. `FRONTEND_URL` is retained for client configuration.
+`OPEN_ROUTER_API_KEY` and the OpenRouter model variables configure the AI chat assistant. The chat endpoint is `POST /api/v1/chat`; send a JSON body containing `message`, for example `{ "message": "How do I report an outage?" }`.
 
 ## Database and Seeding
 
@@ -263,7 +279,7 @@ https://next-level-assignment-6.vercel.app/api/v1
 http://localhost:5000/api/v1
 ```
 
-The API currently exposes 62 distinct method/path endpoints across authentication, infrastructure, outages, load shedding, payments, planned outages, administration, and analytics. The complete inventory is in [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
+The API currently exposes 63 distinct method/path endpoints across authentication, infrastructure, outages, load shedding, payments, planned outages, administration, analytics, and the AI chat assistant. The complete inventory is in [API_DOCUMENTATION.md](API_DOCUMENTATION.md).
 
 ### Authentication
 
@@ -288,6 +304,7 @@ or the `accessToken` cookie issued by the authentication flow.
 | Planned outages | `/api/v1/planned-outage` | Public, customer, and admin |
 | Administration | `/api/v1/admin` | Admin |
 | Analytics | `/api/v1/analytics` | Role-specific |
+| AI chat assistant | `/api/v1/chat` | Public |
 
 ## User Roles
 
