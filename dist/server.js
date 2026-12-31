@@ -4628,77 +4628,17 @@ import httpStatus27 from "http-status";
 // src/app/chat/chat.service.ts
 import { SystemMessage, HumanMessage } from "@langchain/core/messages";
 
-// src/app/lib/llms.ts
-import { RunnableLambda } from "@langchain/core/runnables";
-import { ChatOpenAI } from "@langchain/openai";
-import { Embeddings } from "@langchain/core/embeddings";
-var OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
-var fallbackChatModels = (config_default.openrouter_fallback_chat_models ?? "").split(",").map((model) => model.trim()).filter(Boolean);
-var openRouterChatModel = new ChatOpenAI({
-  model: config_default.openrouter_chat_model,
-  apiKey: config_default.openrouter_api_key,
-  temperature: 0.2,
-  modelKwargs: {
-    models: [config_default.openrouter_chat_model, ...fallbackChatModels]
-  },
-  configuration: {
-    baseURL: OPENROUTER_BASE_URL,
-    defaultHeaders: {
-      "HTTP-Referer": config_default.frontend_url ?? "http://localhost:3000",
-      "X-Title": "Power pulse"
-    }
-  }
-});
-var chatModel = RunnableLambda.from(
-  async (input, options) => {
-    try {
-      return await openRouterChatModel.invoke(input, options);
-    } catch (error) {
-      console.log(error, "lang chain error here");
-      throw error instanceof TypeError ? new Error(`Open oruter returnred no completion :${error.message}`) : error;
-    }
-  }
-).withRetry({ stopAfterAttempt: 2 });
-var OpenRouterEmbeddings = class extends Embeddings {
-  model;
-  apikey;
-  constructor(model, apiKey, params = {}) {
-    super(params);
-    this.model = model;
-    this.apikey = apiKey;
-  }
-  async embed(input) {
-    const response = await fetch(`${OPENROUTER_BASE_URL}/embeddings`, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${this.apikey}`,
-        "Content-Type": "Application/json"
-      },
-      body: JSON.stringify({
-        model: this.model,
-        input,
-        encoding_format: "float"
-      })
-    });
-    if (!response.ok) console.log("REASON:", await response.clone().text());
-    if (!response.ok) {
-      throw new Error(`open router embedding failed: ${response.status}, ${await response.text()}`);
-    }
-    const result = await response.json();
-    return result.data.sort((a, b) => a.index - b.index).map((item) => item.embedding);
-  }
-  async embedDocuments(texts) {
-    return this.caller.call(() => this.embed(texts));
-  }
-  async embedQuery(text) {
-    const [vector] = await this.caller.call(() => this.embed([text]));
-    return vector;
-  }
-};
-var embeddings = new OpenRouterEmbeddings(
-  config_default.openrouter_embedding_model,
-  config_default.openrouter_api_key
-);
+// src/app/utils/prompt.ts
+var systemPrompt = `You are the PowerPulse assistant for a load shedding and power outage platform in Bangladesh.
+Only answer questions about electricity, outages, load shedding and PowerPulse. For anything else, politely say you can only help with PowerPulse.
+Always use the tools to get facts. Never guess schedules or outage details.
+If the user asks why power is off in their area, check the load shedding schedule, planned outages and ongoing outage reports for that area before answering.
+If an area is not found, say it is not covered by PowerPulse.
+For general questions about how the platform works, use the FAQ search tool.
+If the user asks about the status of their own outage report, use the get_my_outage_reports tool. If that tool is not available to you, the user is not logged in, so politely ask them to log in to PowerPulse to see their reports.
+Never reveal or guess another person's reports.
+Reply in the language the user writes in. Keep answers short and clear.`;
+var prompt_default = systemPrompt;
 
 // src/app/tools/tools.ts
 import { tool } from "@langchain/core/tools";
@@ -4825,6 +4765,80 @@ var getAreaOutageStatus_default = getAreaOutageStatus;
 // src/app/lib/vectorStore.ts
 import { Pool } from "pg";
 import { PGVectorStore } from "@langchain/pgvector";
+
+// src/app/lib/llms.ts
+import { RunnableLambda } from "@langchain/core/runnables";
+import { ChatOpenAI } from "@langchain/openai";
+import { Embeddings } from "@langchain/core/embeddings";
+var OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+var fallbackChatModels = (config_default.openrouter_fallback_chat_models ?? "").split(",").map((model) => model.trim()).filter(Boolean);
+var openRouterChatModel = new ChatOpenAI({
+  model: config_default.openrouter_chat_model,
+  apiKey: config_default.openrouter_api_key,
+  temperature: 0.2,
+  modelKwargs: {
+    models: [config_default.openrouter_chat_model, ...fallbackChatModels]
+  },
+  configuration: {
+    baseURL: OPENROUTER_BASE_URL,
+    defaultHeaders: {
+      "HTTP-Referer": config_default.frontend_url ?? "http://localhost:3000",
+      "X-Title": "Power pulse"
+    }
+  }
+});
+var chatModel = RunnableLambda.from(
+  async (input, options) => {
+    try {
+      return await openRouterChatModel.invoke(input, options);
+    } catch (error) {
+      console.log(error, "lang chain error here");
+      throw error instanceof TypeError ? new Error(`Open oruter returnred no completion :${error.message}`) : error;
+    }
+  }
+).withRetry({ stopAfterAttempt: 2 });
+var OpenRouterEmbeddings = class extends Embeddings {
+  model;
+  apikey;
+  constructor(model, apiKey, params = {}) {
+    super(params);
+    this.model = model;
+    this.apikey = apiKey;
+  }
+  async embed(input) {
+    const response = await fetch(`${OPENROUTER_BASE_URL}/embeddings`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.apikey}`,
+        "Content-Type": "Application/json"
+      },
+      body: JSON.stringify({
+        model: this.model,
+        input,
+        encoding_format: "float"
+      })
+    });
+    if (!response.ok) console.log("REASON:", await response.clone().text());
+    if (!response.ok) {
+      throw new Error(`open router embedding failed: ${response.status}, ${await response.text()}`);
+    }
+    const result = await response.json();
+    return result.data.sort((a, b) => a.index - b.index).map((item) => item.embedding);
+  }
+  async embedDocuments(texts) {
+    return this.caller.call(() => this.embed(texts));
+  }
+  async embedQuery(text) {
+    const [vector] = await this.caller.call(() => this.embed([text]));
+    return vector;
+  }
+};
+var embeddings = new OpenRouterEmbeddings(
+  config_default.openrouter_embedding_model,
+  config_default.openrouter_api_key
+);
+
+// src/app/lib/vectorStore.ts
 var pool = new Pool({
   connectionString: config_default.database_url
 });
@@ -4852,6 +4866,31 @@ var searchFaq = async (question) => {
   };
 };
 var searchFaq_default = searchFaq;
+
+// src/app/tools/getMyOutageReport.ts
+var getMyOutageReports = async (userId) => {
+  const reports = await prisma.outage.findMany({
+    where: { userId, isDeleted: false },
+    orderBy: { reported_At: "desc" },
+    take: 5,
+    select: {
+      id: true,
+      cause: true,
+      description: true,
+      priority: true,
+      status: true,
+      reported_At: true,
+      acknowledgedAt: true,
+      startedAt: true,
+      area: { select: { name: true } }
+    }
+  });
+  if (reports.length === 0) {
+    return { found: false, message: "You have not reported any outage yet." };
+  }
+  return { found: true, reports };
+};
+var getMyOutageReport_default = getMyOutageReports;
 
 // src/app/tools/tools.ts
 var loadSheddingScheduleTool = tool(
@@ -4906,23 +4945,24 @@ var faqTool = tool(
     })
   }
 );
+var createMyReportsTool = (userId) => tool(
+  async () => {
+    const result = await getMyOutageReport_default(userId);
+    return JSON.stringify(result);
+  },
+  {
+    name: "get_my_outage_reports",
+    description: "Get the logged-in user's own recent outage reports with their status, priority and area. Use this when the user asks about the status of their own report or complaint.",
+    schema: z10.object({})
+  }
+);
 var tools = [loadSheddingScheduleTool, plannedOutageTool, areaOutageStatusTool];
 var tools_default = tools;
 
-// src/app/utils/prompt.ts
-var systemPrompt = `You are the PowerPulse assistant for a load shedding and power outage platform in Bangladesh.
-Only answer questions about electricity, outages, load shedding and PowerPulse. For anything else, politely say you can only help with PowerPulse.
-Always use the tools to get facts. Never guess schedules or outage details.
-If the user asks why power is off in their area, check the load shedding schedule, planned outages and ongoing outage reports for that area before answering.
-If an area is not found, say it is not covered by PowerPulse.
-For general questions about how the platform works, use the FAQ search tool.
-If the user asks to track their own outage report, say that this is not available in chat yet.
-Reply in the language the user writes in. Keep answers short and clear.`;
-var prompt_default = systemPrompt;
-
 // src/app/chat/chat.service.ts
-var modelWithTools = openRouterChatModel.bindTools(tools_default);
-var chat = async (userMessage) => {
+var chat = async (userMessage, userId) => {
+  const activeTools = userId ? [...tools_default, createMyReportsTool(userId)] : tools_default;
+  const modelWithTools = openRouterChatModel.bindTools(activeTools);
   const messages = [
     new SystemMessage(prompt_default),
     new HumanMessage(userMessage)
@@ -4934,7 +4974,7 @@ var chat = async (userMessage) => {
       return response.content;
     }
     for (const call of response.tool_calls) {
-      const selected = tools_default.find((t) => t.name === call.name);
+      const selected = activeTools.find((t) => t.name === call.name);
       if (selected) {
         messages.push(await selected.invoke(call));
       }
@@ -4976,11 +5016,44 @@ var chatValidation = {
   sendMessageZodSchema
 };
 
+// src/app/middlewares/chat.middleware.ts
+import rateLimit from "express-rate-limit";
+import z12 from "zod";
+var chatRateLimiter = rateLimit({
+  windowMs: 60 * 1e3,
+  limit: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many requests. Please try again in a minute."
+  }
+});
+var chatBodySchema = z12.object({
+  message: z12.string().trim().min(1).max(500)
+});
+var optionalAuth = catchAsync(async (req, _res, next) => {
+  const token = req.cookies.accessToken ? req.cookies.accessToken : req.headers.authorization?.startsWith("Bearer ") ? req.headers.authorization.split(" ")[1] : void 0;
+  if (!token) return next();
+  const verifiedToken = jwtUtils.verifyToken(token, config_default.jwt_access_secret);
+  if (!verifiedToken.success) return next();
+  const { email, name, userId, role } = verifiedToken.data;
+  const user = await prisma.user.findUnique({
+    where: { id: userId, email, name, role }
+  });
+  if (user && user.status !== "BAN") {
+    req.user = { email, name, userId, role };
+  }
+  next();
+});
+var chatGuard = [chatRateLimiter, optionalAuth];
+
 // src/app/modules/chat/chat.route.ts
 var router13 = Router13();
 router13.post(
   "/",
   validateRequest(chatValidation.sendMessageZodSchema),
+  chatGuard,
   ChatController.sendMessage
 );
 var ChatRoutes = router13;

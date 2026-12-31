@@ -1,12 +1,17 @@
 import { SystemMessage, HumanMessage, BaseMessage } from "@langchain/core/messages"
-import { openRouterChatModel } from "../lib/llms"
-import tools from "../tools/tools"
 import systemPrompt from "../utils/prompt"
+import tools, { createMyReportsTool } from "../tools/tools"
+import { openRouterChatModel } from "../lib/llms"
 
+import type { StructuredToolInterface } from "@langchain/core/tools"
 
-const modelWithTools = openRouterChatModel.bindTools(tools)
+const chat = async (userMessage: string, userId?: string) => {
+ const activeTools: StructuredToolInterface[] = userId
+  ? [...tools, createMyReportsTool(userId)]
+  : tools
+  
+  const modelWithTools = openRouterChatModel.bindTools(activeTools)
 
-const chat = async (userMessage: string) => {
   const messages: BaseMessage[] = [
     new SystemMessage(systemPrompt),
     new HumanMessage(userMessage),
@@ -21,7 +26,7 @@ const chat = async (userMessage: string) => {
     }
 
     for (const call of response.tool_calls) {
-      const selected = tools.find((t) => t.name === call.name)
+      const selected = activeTools.find((t) => t.name === call.name)
       if (selected) {
         messages.push(await selected.invoke(call))
       }

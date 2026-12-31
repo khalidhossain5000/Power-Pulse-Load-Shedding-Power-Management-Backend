@@ -4,6 +4,7 @@ import getPlannedOutage from "./getPlannedOutage"
 import getLoadSheddingSchedule from "./getLoadSheddingTools"
 import getAreaOutageStatus from "./getAreaOutageStatus"
 import searchFaq from "./searchFaq"
+import getMyOutageReports from "./getMyOutageReport"
 
 const loadSheddingScheduleTool = tool(
     async ({ areaName }) => {
@@ -63,7 +64,19 @@ const faqTool = tool(
         }),
     }
 )
-
+export const createMyReportsTool = (userId: string) =>
+  tool(
+    async () => {
+      const result = await getMyOutageReports(userId)
+      return JSON.stringify(result)
+    },
+    {
+      name: "get_my_outage_reports",
+      description:
+        "Get the logged-in user's own recent outage reports with their status, priority and area. Use this when the user asks about the status of their own report or complaint.",
+      schema: z.object({}),
+    }
+  )
 const tools = [loadSheddingScheduleTool, plannedOutageTool, areaOutageStatusTool]
 
 export default tools

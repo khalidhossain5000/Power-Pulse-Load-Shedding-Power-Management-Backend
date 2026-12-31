@@ -8,8 +8,8 @@ const router = Router();
 
 router.post(
 	"/",
-	chatGuard,
-	validateRequest(chatValidation.sendMessageZodSchema),
+
+	validateRequest(chatValidation.sendMessageZodSchema), chatGuard,
 	ChatController.sendMessage,
 );
 
