@@ -1,13 +1,17 @@
-import { chatModel, embeddings } from "../lib/llms"
+// import { chatModel, embeddings } from "../lib/llms"
 
-const main = async() =>{
-    const vector=await embeddings.embedQuery("Area is jashore sadar which substation is availble")
+import testToolCall from "../chat/chat.service";
 
-    console.log(vector.slice(0,10),"Embedding dimension is here bro",vector.length)
+// const main = async() =>{
+//     const vector=await embeddings.embedQuery("Area is jashore sadar which substation is availble")
 
-    const reply=await chatModel.invoke("Say hello to power pulse chat bot")
+//     console.log(vector.slice(0,10),"Embedding dimension is here bro",vector.length)
 
-    console.log(reply.content,"Here is reply")
-}
+//     const reply=await chatModel.invoke("Say hello to power pulse chat bot")
 
-main().catch(error=>console.log(error,"embed error"))
+//     console.log(reply.content,"Here is reply")
+// }
+
+// main().catch(error=>console.log(error,"embed error"))
+
+testToolCall()

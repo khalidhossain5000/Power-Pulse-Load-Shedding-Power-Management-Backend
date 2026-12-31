@@ -15,7 +15,7 @@ const fallbackChatModels = (config.openrouter_fallback_chat_models ?? "").split(
 
 
 
-const openRouterChatModel=new ChatOpenAI({
+export const openRouterChatModel=new ChatOpenAI({
     model:config.openrouter_chat_model,
     apiKey:config.openrouter_api_key,
     temperature:0.2,
