@@ -15,7 +15,7 @@
 		"format:fix": "npx @biomejs/biome format --write ./src",
 		"lint:check": "npx @biomejs/biome lint ./src ./public",
 		"lint:fix": "npx @biomejs/biome lint ./src ./public",
-		"smoke:test":"tsx src/app/utils/testOpenRouter.ts"
+		"smoke:test": "tsx src/app/utils/testOpenRouter.ts"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.5.12",
@@ -50,6 +50,7 @@
 		"dotenv": "^17.4.2",
 		"ejs": "^6.0.1",
 		"express": "^5.2.1",
+		"express-rate-limit": "^8.7.6",
 		"google-auth-library": "^11.0.2",
 		"http-status": "^2.1.0",
 		"jsonwebtoken": "^9.0.3",

@@ -359,6 +359,10 @@ var config_default = {
   cloudinary_api_secret: process.env.CLOUDINARY_API_SECRET,
   ssl_commerz_store_id: process.env.SSL_COMMERZ_STORE_ID,
   ssl_commerz_store_pass: process.env.SSL_COMMERZ_STORE_PASSWORD,
+  openrouter_api_key: process.env.OPEN_ROUTER_API_KEY,
+  openrouter_chat_model: process.env.opernrouter_chat_model,
+  openrouter_fallback_chat_models: process.env.openrouter_fallback_chat_models,
+  openrouter_embedding_model: process.env.openrouter_embedding_model,
   outage_priority_payment_fee: process.env.PRIORITY_RESTORATION_FEE,
   payment_result_redirect_base_url: process.env.PAYMENT_RESULT_REDIRECT_BASE_URL
 };
@@ -4615,6 +4619,372 @@ router12.get(
 );
 var AnalyticsRoutes = router12;
 
+// src/app/modules/chat/chat.route.ts
+import { Router as Router13 } from "express";
+
+// src/app/modules/chat/chat.controller.ts
+import httpStatus27 from "http-status";
+
+// src/app/chat/chat.service.ts
+import { SystemMessage, HumanMessage } from "@langchain/core/messages";
+
+// src/app/lib/llms.ts
+import { RunnableLambda } from "@langchain/core/runnables";
+import { ChatOpenAI } from "@langchain/openai";
+import { Embeddings } from "@langchain/core/embeddings";
+var OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1";
+var fallbackChatModels = (config_default.openrouter_fallback_chat_models ?? "").split(",").map((model) => model.trim()).filter(Boolean);
+var openRouterChatModel = new ChatOpenAI({
+  model: config_default.openrouter_chat_model,
+  apiKey: config_default.openrouter_api_key,
+  temperature: 0.2,
+  modelKwargs: {
+    models: [config_default.openrouter_chat_model, ...fallbackChatModels]
+  },
+  configuration: {
+    baseURL: OPENROUTER_BASE_URL,
+    defaultHeaders: {
+      "HTTP-Referer": config_default.frontend_url ?? "http://localhost:3000",
+      "X-Title": "Power pulse"
+    }
+  }
+});
+var chatModel = RunnableLambda.from(
+  async (input, options) => {
+    try {
+      return await openRouterChatModel.invoke(input, options);
+    } catch (error) {
+      console.log(error, "lang chain error here");
+      throw error instanceof TypeError ? new Error(`Open oruter returnred no completion :${error.message}`) : error;
+    }
+  }
+).withRetry({ stopAfterAttempt: 2 });
+var OpenRouterEmbeddings = class extends Embeddings {
+  model;
+  apikey;
+  constructor(model, apiKey, params = {}) {
+    super(params);
+    this.model = model;
+    this.apikey = apiKey;
+  }
+  async embed(input) {
+    const response = await fetch(`${OPENROUTER_BASE_URL}/embeddings`, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${this.apikey}`,
+        "Content-Type": "Application/json"
+      },
+      body: JSON.stringify({
+        model: this.model,
+        input,
+        encoding_format: "float"
+      })
+    });
+    if (!response.ok) console.log("REASON:", await response.clone().text());
+    if (!response.ok) {
+      throw new Error(`open router embedding failed: ${response.status}, ${await response.text()}`);
+    }
+    const result = await response.json();
+    return result.data.sort((a, b) => a.index - b.index).map((item) => item.embedding);
+  }
+  async embedDocuments(texts) {
+    return this.caller.call(() => this.embed(texts));
+  }
+  async embedQuery(text) {
+    const [vector] = await this.caller.call(() => this.embed([text]));
+    return vector;
+  }
+};
+var embeddings = new OpenRouterEmbeddings(
+  config_default.openrouter_embedding_model,
+  config_default.openrouter_api_key
+);
+
+// src/app/tools/tools.ts
+import { tool } from "@langchain/core/tools";
+import { z as z10 } from "zod";
+
+// src/app/tools/getPlannedOutage.ts
+var getPlannedOutage = async (areaName) => {
+  const area = await prisma.area.findFirst({
+    where: {
+      name: { contains: areaName.trim(), mode: "insensitive" },
+      status: "ACTIVE"
+    },
+    select: { id: true, name: true }
+  });
+  if (!area) {
+    return {
+      found: false,
+      message: `"${areaName}" is not covered in the PowerPulse system.`
+    };
+  }
+  const outages = await prisma.plannedOutage.findMany({
+    where: {
+      areaId: area.id,
+      status: { in: ["SCHEDULED", "ONGOING"] },
+      endTime: { gte: /* @__PURE__ */ new Date() }
+    },
+    orderBy: { startTime: "asc" },
+    take: 5,
+    select: { title: true, reason: true, description: true, startTime: true, endTime: true, status: true }
+  });
+  if (outages.length === 0) {
+    return {
+      found: true,
+      area: area.name,
+      outages: [],
+      message: `No planned outage is scheduled for ${area.name}.`
+    };
+  }
+  return { found: true, area: area.name, outages };
+};
+var getPlannedOutage_default = getPlannedOutage;
+
+// src/app/tools/getLoadSheddingTools.ts
+var getLoadSheddingSchedule = async (areaName) => {
+  const area = await prisma.area.findFirst({
+    where: {
+      name: { contains: areaName.trim(), mode: "insensitive" },
+      status: "ACTIVE"
+    },
+    select: { id: true, name: true }
+  });
+  if (!area) {
+    return {
+      found: false,
+      message: `"${areaName}" is not covered in the PowerPulse system.`
+    };
+  }
+  const schedules = await prisma.loadShedding.findMany({
+    where: {
+      areaId: area.id,
+      status: { in: ["SCHEDULED", "ONGOING"] },
+      endTime: { gte: /* @__PURE__ */ new Date() }
+    },
+    orderBy: { startTime: "asc" },
+    take: 5,
+    select: { title: true, startTime: true, endTime: true, status: true, reason: true }
+  });
+  if (schedules.length === 0) {
+    return {
+      found: true,
+      area: area.name,
+      schedules: [],
+      message: `No upcoming load shedding is scheduled for ${area.name}.`
+    };
+  }
+  return { found: true, area: area.name, schedules };
+};
+var getLoadSheddingTools_default = getLoadSheddingSchedule;
+
+// src/app/tools/getAreaOutageStatus.ts
+var getAreaOutageStatus = async (areaName) => {
+  const area = await prisma.area.findFirst({
+    where: {
+      name: { contains: areaName.trim(), mode: "insensitive" },
+      status: "ACTIVE"
+    },
+    select: { id: true, name: true }
+  });
+  if (!area) {
+    return {
+      found: false,
+      message: `"${areaName}" is not covered in the PowerPulse system.`
+    };
+  }
+  const outages = await prisma.outage.findMany({
+    where: {
+      areaId: area.id,
+      isDeleted: false,
+      status: { notIn: ["RESTORED", "CANCELLED"] }
+    },
+    orderBy: { reported_At: "desc" },
+    take: 5,
+    select: {
+      cause: true,
+      priority: true,
+      status: true,
+      reported_At: true,
+      acknowledgedAt: true,
+      startedAt: true
+    }
+  });
+  if (outages.length === 0) {
+    return {
+      found: true,
+      area: area.name,
+      outages: [],
+      message: `No ongoing outage is reported for ${area.name}.`
+    };
+  }
+  return { found: true, area: area.name, outages };
+};
+var getAreaOutageStatus_default = getAreaOutageStatus;
+
+// src/app/lib/vectorStore.ts
+import { Pool } from "pg";
+import { PGVectorStore } from "@langchain/pgvector";
+var pool = new Pool({
+  connectionString: config_default.database_url
+});
+var vectorStore = new PGVectorStore(embeddings, {
+  pool,
+  tableName: "querys",
+  columns: {
+    idColumnName: "id",
+    vectorColumnName: "embedding",
+    contentColumnName: "content",
+    metadataColumnName: "metadata"
+  },
+  distanceStrategy: "cosine"
+});
+
+// src/app/tools/searchFaq.ts
+var searchFaq = async (question) => {
+  const results = await vectorStore.similaritySearch(question, 3);
+  if (results.length === 0) {
+    return { found: false, message: "No matching FAQ entry was found." };
+  }
+  return {
+    found: true,
+    answers: results.map((doc) => doc.pageContent)
+  };
+};
+var searchFaq_default = searchFaq;
+
+// src/app/tools/tools.ts
+var loadSheddingScheduleTool = tool(
+  async ({ areaName }) => {
+    const result = await getLoadSheddingTools_default(areaName);
+    return JSON.stringify(result);
+  },
+  {
+    name: "get_load_shedding_schedule",
+    description: "Get the upcoming routine load shedding schedule for an area. Use this when the user asks when power will be cut in their area because of load shedding.",
+    schema: z10.object({
+      areaName: z10.string().describe("The name of the area, for example Mirpur")
+    })
+  }
+);
+var plannedOutageTool = tool(
+  async ({ areaName }) => {
+    const result = await getPlannedOutage_default(areaName);
+    return JSON.stringify(result);
+  },
+  {
+    name: "get_planned_outage",
+    description: "Get announced planned power outages for an area, such as maintenance or repair work, with the reason and details. Use this when the user asks about scheduled maintenance or advance-notice power cuts.",
+    schema: z10.object({
+      areaName: z10.string().describe("The name of the area, for example Mirpur")
+    })
+  }
+);
+var areaOutageStatusTool = tool(
+  async ({ areaName }) => {
+    const result = await getAreaOutageStatus_default(areaName);
+    return JSON.stringify(result);
+  },
+  {
+    name: "get_area_outage_status",
+    description: "Get ongoing unexpected power outages reported in an area, with cause, priority and repair status. Use this when the user asks why power is off right now or whether a fault is being fixed.",
+    schema: z10.object({
+      areaName: z10.string().describe("The name of the area, for example Mirpur")
+    })
+  }
+);
+var faqTool = tool(
+  async ({ question }) => {
+    const result = await searchFaq_default(question);
+    return JSON.stringify(result);
+  },
+  {
+    name: "search_faq",
+    description: "Search the PowerPulse FAQ for general questions about how the platform works, such as reporting an outage, paying for priority, account verification, roles, or safety tips during a power cut.",
+    schema: z10.object({
+      question: z10.string().describe("The user's question, in their own words")
+    })
+  }
+);
+var tools = [loadSheddingScheduleTool, plannedOutageTool, areaOutageStatusTool];
+var tools_default = tools;
+
+// src/app/utils/prompt.ts
+var systemPrompt = `You are the PowerPulse assistant for a load shedding and power outage platform in Bangladesh.
+Only answer questions about electricity, outages, load shedding and PowerPulse. For anything else, politely say you can only help with PowerPulse.
+Always use the tools to get facts. Never guess schedules or outage details.
+If the user asks why power is off in their area, check the load shedding schedule, planned outages and ongoing outage reports for that area before answering.
+If an area is not found, say it is not covered by PowerPulse.
+For general questions about how the platform works, use the FAQ search tool.
+If the user asks to track their own outage report, say that this is not available in chat yet.
+Reply in the language the user writes in. Keep answers short and clear.`;
+var prompt_default = systemPrompt;
+
+// src/app/chat/chat.service.ts
+var modelWithTools = openRouterChatModel.bindTools(tools_default);
+var chat = async (userMessage) => {
+  const messages = [
+    new SystemMessage(prompt_default),
+    new HumanMessage(userMessage)
+  ];
+  for (let i = 0; i < 5; i++) {
+    const response = await modelWithTools.invoke(messages);
+    messages.push(response);
+    if (!response.tool_calls?.length) {
+      return response.content;
+    }
+    for (const call of response.tool_calls) {
+      const selected = tools_default.find((t) => t.name === call.name);
+      if (selected) {
+        messages.push(await selected.invoke(call));
+      }
+    }
+  }
+  return "Sorry, I could not complete that. Please try again.";
+};
+var chat_service_default = chat;
+
+// src/app/modules/chat/chat.service.ts
+var sendMessage = async (message) => {
+  return chat_service_default(message);
+};
+var ChatServices = {
+  sendMessage
+};
+
+// src/app/modules/chat/chat.controller.ts
+var sendMessage2 = catchAsync(async (req, res) => {
+  const { message } = req.body;
+  const result = await ChatServices.sendMessage(message);
+  sendResponse(res, {
+    statusCode: httpStatus27.OK,
+    success: true,
+    message: "Chat response generated successfully",
+    data: result
+  });
+});
+var ChatController = {
+  sendMessage: sendMessage2
+};
+
+// src/app/modules/chat/chat.validation.ts
+import z11 from "zod";
+var sendMessageZodSchema = z11.object({
+  message: z11.string("Message is not a string").trim().min(1, "Message is required").max(2e3, "Message should not be more than 2000 characters")
+});
+var chatValidation = {
+  sendMessageZodSchema
+};
+
+// src/app/modules/chat/chat.route.ts
+var router13 = Router13();
+router13.post(
+  "/",
+  validateRequest(chatValidation.sendMessageZodSchema),
+  ChatController.sendMessage
+);
+var ChatRoutes = router13;
+
 // src/app.ts
 var app = express();
 app.use(
@@ -4638,6 +5008,7 @@ app.use("/api/v1/payment", PaymentRoutes);
 app.use("/api/v1/planned-outage", PlannedOutageRoutes);
 app.use("/api/v1/admin", AdminRoutes);
 app.use("/api/v1/analytics", AnalyticsRoutes);
+app.use("/api/v1/chat", ChatRoutes);
 app.get("/", (req, res) => {
   res.send("Next level assignment 6 and Load Shedding & Power Management server is running");
 });
