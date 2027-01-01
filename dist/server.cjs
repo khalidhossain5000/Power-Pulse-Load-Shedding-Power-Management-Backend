@@ -5044,7 +5044,7 @@ var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
 var import_zod12 = __toESM(require("zod"), 1);
 var chatRateLimiter = (0, import_express_rate_limit.default)({
   windowMs: 60 * 1e3,
-  limit: 10,
+  limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
   message: {

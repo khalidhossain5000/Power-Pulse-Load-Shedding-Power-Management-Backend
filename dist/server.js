@@ -5021,7 +5021,7 @@ import rateLimit from "express-rate-limit";
 import z12 from "zod";
 var chatRateLimiter = rateLimit({
   windowMs: 60 * 1e3,
-  limit: 10,
+  limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
   message: {
