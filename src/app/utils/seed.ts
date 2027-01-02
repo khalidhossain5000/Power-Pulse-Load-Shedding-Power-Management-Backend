@@ -7,7 +7,7 @@ import bcrypt from "bcryptjs";
 export const seedTesterAdmin = async () => {
 	try {
 		
-		//1.need to check user exist or not
+		//1.need to check user
 		const isTesterAdmin = await prisma.user.findUnique({
 			where: {
 				email: config.tester_admin_email,

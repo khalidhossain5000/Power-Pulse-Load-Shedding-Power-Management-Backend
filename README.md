@@ -353,6 +353,16 @@ The API uses shared middleware for:
 
 Request and response examples should be maintained alongside the detailed endpoint documentation as the API evolves.
 
+
+
+
+
+
+
+
+
+
+
 ## Deployment Notes
 
 Before deploying:
